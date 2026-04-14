@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metal Mastery - Ms Khoo Xiang Yun</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: #f1f5f9;
+            overflow-x: hidden;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .metal-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .metal-card:hover { transform: translateY(-4px); border-color: #3b82f6; box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.1); }
+        .metal-card.selected { border-color: #3b82f6; background-color: #eff6ff; transform: scale(0.98); }
+        
+        .confetti { position: fixed; width: 10px; height: 10px; z-index: 1000; pointer-events: none; }
+        
+        .metal-img-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            padding: 4px;
+        }
+
+        /* Timer Animation */
+        @keyframes pulse-danger {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0px rgba(239, 68, 68, 0)); }
+            50% { transform: scale(1.05); filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.5)); }
+        }
+        .timer-danger { animation: pulse-danger 0.5s infinite; color: #ef4444 !important; }
+        
+        .timer-bar { transition: width 1s linear, background-color 0.3s ease; }
+        
+        /* Review Section Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        .rust-basket { transition: all 0.2s; border-width: 3px; }
+        .rust-basket:hover { transform: scale(1.05); }
+
+        .reagent-btn { transition: all 0.2s; border-width: 2px; }
+        .reagent-btn.active { background-color: #3b82f6; color: white; border-color: #1d4ed8; transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+    </style>
+</head>
+<body>
+
+    <!-- Main Game Container -->
+    <div id="app" class="w-full max-w-lg bg-white sm:rounded-3xl shadow-2xl overflow-hidden relative flex flex-col min-h-[700px] m-4">
+        
+        <!-- Header -->
+        <header class="p-5 border-b bg-white flex justify-between items-center z-10">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight leading-none uppercase">Metal Mastery</h1>
+                <p class="text-[10px] text-slate-500 font-bold tracking-widest uppercase mt-1">Ms Khoo Xiang Yun's Lab</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="music-toggle" onclick="handleMusicButtonClick()" class="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400" title="Toggle Music">
+                    <i data-lucide="music-2" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleFullScreen()" class="p-2 hover:bg-slate-100 rounded-full transition-colors" title="Toggle Fullscreen">
+                    <i data-lucide="maximize" class="w-5 h-5 text-slate-600"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Persistent UI (Timer and Score) -->
+        <div id="persistent-ui" class="hidden px-6 pt-4">
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-4 relative">
+                <div id="timer-bar" class="timer-bar h-full bg-blue-500" style="width: 100%"></div>
+            </div>
+            <div class="flex justify-between items-center mb-2">
+                <div id="timer-text" class="font-black text-2xl text-slate-400 transition-colors">60s</div>
+                <div class="text-right">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Score</p>
+                    <p id="score-display" class="text-xl font-black text-blue-600">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Screens Body -->
+        <main id="game-view" class="flex-grow flex flex-col p-6 relative">
+            <!-- Content Injected via JS -->
+        </main>
+
+        <!-- Visual Feedback Box -->
+        <div id="feedback" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 z-50">
+            <div id="feedback-box" class="px-10 py-5 rounded-2xl text-white font-black text-4xl shadow-2xl transform scale-50 transition-all duration-300">
+                CORRECT!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const METALS = [
+            { id: 'potassium', name: 'Potassium', rank: 11, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '1RI8TXf-gazKDUAnMlnYgy8an7koA8QE-', hint: 'Extremely reactive! Reacts with everything including cold water.' },
+            { id: 'sodium', name: 'Sodium', rank: 10, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '12y5FFaIrBqRGobQUI1YOOI5W9nUOEkmv', hint: 'Highly reactive Group 1 metal. Reacts vigorously with cold water.' },
+            { id: 'calcium', name: 'Calcium', rank: 9, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '1TR71cEKg90g-kB9xFWxLfgUXYxXQOQsE', hint: 'Reacts with cold water to form Hydrogen gas and Calcium Hydroxide.' },
+            { id: 'magnesium', name: 'Magnesium', rank: 8, method: 'Electrolysis', reactsWith: ['Steam', 'Acid'], img: '1TIDj6at2m27GGSIxTHZCiwXVyivNW3Cz', hint: 'Too slow for cold water, but reacts with Steam and Acid.' },
+            { id: 'aluminium', name: 'Aluminium', rank: 7, method: 'Electrolysis', reactsWith: ['Steam', 'Acid'], img: '1Xzu7dapIXBCmYKarIxWfcal6QpXCTtnN', hint: 'Protected by oxide layer, but reacts with Steam and Acid when heated.' },
+            { id: 'zinc', name: 'Zinc', rank: 6, method: 'Carbon Reduction', reactsWith: ['Steam', 'Acid'], img: '1UkeP5Fv_L4Xjj69LUWoDCKA4lXuSGK-8', hint: 'Middle of the series. No cold water reaction, but reacts with Steam/Acid.' },
+            { id: 'iron', name: 'Iron', rank: 5, method: 'Carbon Reduction', reactsWith: ['Steam', 'Acid'], img: '1Onajm_G_2vHE_uxvgWBEWMoXsW-o4aiX', hint: 'Needs Steam to react. Also reacts with dilute Acid.' },
+            { id: 'lead', name: 'Lead', rank: 4, method: 'Carbon Reduction', reactsWith: ['Acid'], img: '1f-qgaCVRciCoKFyj_JX2wptdtZUaXzdC', hint: 'Very slow with Acid. No reaction with water/steam.' },
+            { id: 'copper', name: 'Copper', rank: 3, method: 'Carbon Reduction', reactsWith: ['None'], img: '1DVsPSY85Y5xtS5xm6GnkB4dHfqvpMtms', hint: 'Below Hydrogen in the series. No reaction with water or dilute acid.' },
+            { id: 'silver', name: 'Silver', rank: 2, method: 'Native State', reactsWith: ['None'], img: '1gzQlyFHN2_m0GrzUVRiV01qsA8cZWFnO', hint: 'Very low reactivity. Does not react with water or acid.' },
+            { id: 'gold', name: 'Gold', rank: 1, method: 'Native State', reactsWith: ['None'], img: '1WBofFsvQ4K_QuERKqktTQXOV4Tq5arwe', hint: 'Noble metal. Totally unreactive with water or dilute acids.' }
+        ];
+
+        const REAGENT_META = {
+            'Cold Water': { icon: 'droplets', color: 'text-blue-500' },
+            'Steam': { icon: 'wind', color: 'text-sky-400' },
+            'Acid': { icon: 'flask-round', color: 'text-emerald-500' },
+            'None': { icon: 'circle-slash', color: 'text-slate-400' }
+        };
+
+        const RUST_PROMPTS = [
+            { text: "Add anhydrous calcium chloride", category: "No Rust", hint: "Calcium chloride absorbs moisture." },
+            { text: "Boiled water with a layer of oil", category: "No Rust", hint: "Boiling removes air; oil prevents air from entering." },
+            { text: "Paint the nail", category: "No Rust", hint: "Paint is a protective layer blocking oxygen and water." },
+            { text: "Coat with grease", category: "No Rust", hint: "Grease creates a barrier against air and moisture." },
+            { text: "Galvanize with Zinc", category: "No Rust", hint: "Zinc is more reactive and provides sacrificial protection." },
+            { text: "Coil with Magnesium", category: "No Rust", hint: "Magnesium is more reactive than iron." },
+            { text: "Tap water only", category: "Rust", hint: "Air and water are both present." },
+            { text: "Damp cotton wool", category: "Rust", hint: "Moisture and air are available." },
+            { text: "Submerged in salt water", category: "Rust Faster", hint: "Salt acts as an electrolyte." },
+            { text: "Coil with Copper", category: "Rust Faster", hint: "Iron is more reactive than copper." },
+            { text: "Coil with Silver", category: "Rust Faster", hint: "Metals less reactive than iron speed up corrosion." },
+            { text: "Acidic rain water", category: "Rust Faster", hint: "Acids speed up the corrosion of metals." }
+        ];
+
+        // --- STATE ---
+        let state = {
+            view: 'START', 
+            mode: null,    
+            score: 0,
+            combo: 0,
+            timer: 60,
+            mistakes: [], 
+            hardModeUnlocked: localStorage.getItem('hardMode_unlocked') === 'true',
+            highScores: {
+                reactivity: parseInt(localStorage.getItem('highScore_reactivity')) || 0,
+                reactivity_hard: parseInt(localStorage.getItem('highScore_reactivity_hard')) || 0,
+                extraction: parseInt(localStorage.getItem('highScore_extraction')) || 0,
+                rust: parseInt(localStorage.getItem('highScore_rust')) || 0,
+                reagents: parseInt(localStorage.getItem('highScore_reagents')) || 0
+            },
+            currentQ: null,
+            userSequence: [], 
+            interval: null,
+            isMusicEnabled: false,
+            currentTrack: null, // 'menu' or 'sprint'
+            selectedReagents: []
+        };
+
+        // --- AUDIO ENGINE ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        const menuMusic = new Audio('Sky Coins (1).mp3');
+        menuMusic.loop = true;
+        
+        const sprintMusic = new Audio('Sky Coins Sprint.mp3');
+        sprintMusic.loop = true;
+
+        function playTone(freq, type, dur, vol = 0.1) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            g.gain.setValueAtTime(vol, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + dur);
+        }
+
+        const SFX = {
+            correct: () => { playTone(600, 'sine', 0.2); setTimeout(() => playTone(800, 'sine', 0.3), 100); },
+            wrong: () => playTone(150, 'sawtooth', 0.4, 0.2),
+            win: () => { [400, 500, 600, 800].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.4), i * 150)); },
+            click: () => playTone(300, 'sine', 0.05, 0.05)
+        };
+
+        function updateMusicTrack(targetTrack) {
+            if (!state.isMusicEnabled) return;
+
+            if (targetTrack === 'menu') {
+                sprintMusic.pause();
+                menuMusic.play().catch(() => {});
+            } else if (targetTrack === 'sprint') {
+                menuMusic.pause();
+                sprintMusic.play().catch(() => {});
+            }
+            state.currentTrack = targetTrack;
+        }
+
+        function handleMusicButtonClick() {
+            const btn = document.getElementById('music-toggle');
+            if (state.isMusicEnabled) {
+                menuMusic.pause();
+                sprintMusic.pause();
+                state.isMusicEnabled = false;
+                btn.classList.add('text-slate-400');
+                btn.classList.remove('text-blue-600');
+            } else {
+                state.isMusicEnabled = true;
+                btn.classList.remove('text-slate-400');
+                btn.classList.add('text-blue-600');
+                // Resume appropriate track based on current view
+                updateMusicTrack(state.view === 'PLAYING' ? 'sprint' : 'menu');
+            }
+        }
+
+        // --- GAME LOGIC ---
+        function setView(v) {
+            state.view = v;
+            const persistentUI = document.getElementById('persistent-ui');
+            
+            if (v === 'PLAYING') {
+                persistentUI.classList.remove('hidden');
+                document.getElementById('timer-bar').className = "timer-bar h-full bg-blue-500";
+                document.getElementById('timer-text').className = "font-black text-2xl text-slate-400";
+                updateMusicTrack('sprint');
+            } else {
+                persistentUI.classList.add('hidden');
+                updateMusicTrack('menu');
+            }
+            render();
+        }
+
+        function startChallenge(mode) {
+            // Force music enabled on first start if user hasn't interacted
+            if (!state.isMusicEnabled) {
+                const btn = document.getElementById('music-toggle');
+                state.isMusicEnabled = true;
+                btn.classList.remove('text-slate-400');
+                btn.classList.add('text-blue-600');
+            }
+            
+            state.mode = mode;
+            state.score = 0;
+            state.combo = 0;
+            state.timer = 60;
+            state.mistakes = [];
+            state.userSequence = [];
+            state.selectedReagents = [];
+            setView('PLAYING');
+            generateQuestion();
+            clearInterval(state.interval);
+            updateTimerUI(); 
+            state.interval = setInterval(() => {
+                state.timer--;
+                if (state.timer <= 0) endGame();
+                else updateTimerUI();
+            }, 1000);
+        }
+
+        function generateQuestion() {
+            state.userSequence = [];
+            state.selectedReagents = [];
+            
+            if (state.mode === 'reactivity') {
+                const m1 = METALS[Math.floor(Math.random() * METALS.length)];
+                let m2 = METALS[Math.floor(Math.random() * METALS.length)];
+                while (m1.id === m2.id) m2 = METALS[Math.floor(Math.random() * METALS.length)];
+                state.currentQ = { type: 'compare', options: [m1, m2], answer: m1.rank > m2.rank ? m1.id : m2.id, hint: `${m1.name} vs ${m2.name}: Higher is more reactive.` };
+            } else if (state.mode === 'reactivity_hard') {
+                const shuffled = [...METALS].sort(() => 0.5 - Math.random());
+                const picked = shuffled.slice(0, 3);
+                const answer = [...picked].sort((a, b) => a.rank - b.rank).map(m => m.id);
+                state.currentQ = { type: 'sort', options: picked, answer: answer, hint: "Sort Least → Most reactive." };
+            } else if (state.mode === 'rust') {
+                const prompt = RUST_PROMPTS[Math.floor(Math.random() * RUST_PROMPTS.length)];
+                state.currentQ = { type: 'rust', prompt: prompt.text, answer: prompt.category, hint: prompt.hint };
+            } else if (state.mode === 'reagents') {
+                const metal = METALS[Math.floor(Math.random() * METALS.length)];
+                state.currentQ = { type: 'reagents', metal: metal, answer: metal.reactsWith, hint: metal.hint };
+            } else {
+                const metal = METALS[Math.floor(Math.random() * METALS.length)];
+                state.currentQ = { type: 'extraction', metal: metal, answer: metal.method, hint: metal.hint };
+            }
+            renderQuestionPart();
+        }
+
+        function toggleReagent(reagent) {
+            SFX.click();
+            if (reagent === 'None') {
+                state.selectedReagents = ['None'];
+            } else {
+                state.selectedReagents = state.selectedReagents.filter(r => r !== 'None');
+                if (state.selectedReagents.includes(reagent)) {
+                    state.selectedReagents = state.selectedReagents.filter(r => r !== reagent);
+                } else {
+                    state.selectedReagents.push(reagent);
+                }
+            }
+            renderQuestionPart();
+        }
+
+        function handleCardClick(id) {
+            if (state.currentQ.type === 'sort') {
+                SFX.click();
+                if (state.userSequence.includes(id)) {
+                    state.userSequence = state.userSequence.filter(item => item !== id);
+                } else {
+                    state.userSequence.push(id);
+                }
+                renderQuestionPart();
+                if (state.userSequence.length === 3) {
+                    setTimeout(() => checkAnswer(state.userSequence), 300);
+                }
+            } else {
+                checkAnswer(id);
+            }
+        }
+
+        function checkAnswer(userChoice) {
+            let isCorrect = false;
+            if (state.mode === 'reagents') {
+                const correctSet = new Set(state.currentQ.answer);
+                const userSet = new Set(state.selectedReagents.length === 0 ? ['None'] : state.selectedReagents);
+                if (correctSet.size !== userSet.size) isCorrect = false;
+                else isCorrect = [...correctSet].every(r => userSet.has(r));
+            } else if (Array.isArray(userChoice)) {
+                isCorrect = userChoice.every((val, index) => val === state.currentQ.answer[index]);
+            } else {
+                isCorrect = userChoice === state.currentQ.answer;
+            }
+
+            const fb = document.getElementById('feedback');
+            const fbBox = document.getElementById('feedback-box');
+
+            if (isCorrect) {
+                state.combo++;
+                const base = (state.mode === 'reactivity_hard' || state.mode === 'rust' || state.mode === 'reagents') ? 20 : 10;
+                state.score += base * Math.min(state.combo, 5);
+                SFX.correct();
+                fbBox.textContent = `+${base * Math.min(state.combo, 5)}`;
+                fbBox.className = "px-10 py-5 rounded-3xl text-white font-black text-5xl shadow-2xl bg-emerald-500 transform scale-100 transition-all";
+                document.getElementById('score-display').textContent = state.score;
+            } else {
+                let qLabel, cLabel, uLabel;
+                if (state.mode === 'reactivity') {
+                    qLabel = `${state.currentQ.options[0].name} vs ${state.currentQ.options[1].name}`;
+                    cLabel = state.currentQ.options.find(o => o.id === state.currentQ.answer).name;
+                    uLabel = state.currentQ.options.find(o => o.id === userChoice).name;
+                } else if (state.mode === 'reactivity_hard') {
+                    qLabel = "Sort: " + state.currentQ.options.map(m => m.name).join(', ');
+                    cLabel = state.currentQ.answer.map(id => METALS.find(m => m.id === id).name).join(' → ');
+                    uLabel = userChoice.map(id => METALS.find(m => m.id === id).name).join(' → ');
+                } else if (state.mode === 'rust') {
+                    qLabel = state.currentQ.prompt; cLabel = state.currentQ.answer; uLabel = userChoice;
+                } else if (state.mode === 'reagents') {
+                    qLabel = `Reagents for ${state.currentQ.metal.name}`;
+                    cLabel = state.currentQ.answer.join(', ');
+                    uLabel = state.selectedReagents.join(', ') || 'None selected';
+                } else {
+                    qLabel = `Extraction: ${state.currentQ.metal.name}`;
+                    cLabel = state.currentQ.answer; uLabel = userChoice;
+                }
+                state.mistakes.push({ q: qLabel, correct: cLabel, user: uLabel });
+                state.combo = 0; SFX.wrong();
+                fbBox.textContent = "WRONG";
+                fbBox.className = "px-10 py-5 rounded-3xl text-white font-black text-5xl shadow-2xl bg-rose-500 transform scale-100 transition-all";
+            }
+
+            fb.style.opacity = "1";
+            setTimeout(() => {
+                fb.style.opacity = "0";
+                fbBox.className = "px-10 py-5 rounded-3xl text-white font-black text-5xl shadow-2xl transform scale-50 transition-all";
+                generateQuestion();
+            }, 600);
+        }
+
+        function endGame() {
+            clearInterval(state.interval);
+            if (state.mode === 'reactivity') {
+                state.hardModeUnlocked = true;
+                localStorage.setItem('hardMode_unlocked', 'true');
+            }
+            if (state.score > (state.highScores[state.mode] || 0)) {
+                state.highScores[state.mode] = state.score;
+                localStorage.setItem(`highScore_${state.mode}`, state.score);
+                triggerConfetti(); SFX.win();
+            }
+            setView('RESULT');
+        }
+
+        // --- RENDER ---
+        function render() {
+            const container = document.getElementById('game-view');
+            if (state.view === 'START') {
+                container.innerHTML = `
+                    <div class="flex-grow flex flex-col items-center justify-center text-center space-y-8 animate-in fade-in duration-700">
+                        <div class="w-24 h-24 bg-blue-600 rounded-3xl flex items-center justify-center shadow-2xl rotate-3">
+                            <i data-lucide="beaker" class="w-12 h-12 text-white"></i>
+                        </div>
+                        <div class="space-y-2">
+                            <h2 class="text-4xl font-black text-slate-800 tracking-tight">CHEM MASTER</h2>
+                            <p class="text-slate-500 font-medium px-4 tracking-tight">Challenge your chemistry knowledge in the lab.</p>
+                        </div>
+                        <button onclick="setView('CHALLENGE_SELECT')" class="w-full max-w-xs py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-95">
+                            ENTER THE LAB
+                        </button>
+                    </div>
+                `;
+            } else if (state.view === 'CHALLENGE_SELECT') {
+                container.innerHTML = `
+                    <div class="space-y-3 animate-in slide-in-from-bottom-5 duration-500 overflow-y-auto pr-2 custom-scrollbar">
+                        <div class="text-center mb-2">
+                            <h2 class="text-2xl font-black text-slate-800 tracking-tight">Pick Your Task</h2>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Select a challenge to begin</p>
+                        </div>
+                        <button onclick="startChallenge('reactivity')" class="w-full p-4 border-2 border-slate-100 hover:border-blue-500 hover:bg-blue-50 rounded-2xl text-left transition-all group relative">
+                            <div class="flex items-center space-x-4">
+                                <div class="p-3 bg-amber-100 rounded-xl text-amber-600"><i data-lucide="zap"></i></div>
+                                <div class="flex-grow">
+                                    <h3 class="font-bold">King of Reactivity</h3>
+                                    <p class="text-xs text-slate-500">Pick the more reactive metal.</p>
+                                    <div class="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-blue-100 text-[9px] font-bold text-blue-700 uppercase">Best: ${state.highScores.reactivity}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button ${state.hardModeUnlocked ? `onclick="startChallenge('reactivity_hard')"` : ''} class="w-full p-4 border-2 rounded-2xl text-left transition-all flex items-center justify-between ${state.hardModeUnlocked ? 'border-slate-100 hover:border-purple-500 hover:bg-purple-50' : 'border-slate-50 bg-slate-50 opacity-60 cursor-not-allowed'}">
+                            <div class="flex items-center space-x-4">
+                                <div class="p-3 bg-purple-100 rounded-xl text-purple-600"><i data-lucide="flame"></i></div>
+                                <div class="flex-grow">
+                                    <h3 class="font-bold">Reactivity HARD MODE</h3>
+                                    <p class="text-xs text-slate-500">Sort 3 metals (Least → Most).</p>
+                                    ${state.hardModeUnlocked ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-purple-100 text-[9px] font-bold text-purple-700 uppercase">Best: ${state.highScores.reactivity_hard}</div>` : ''}
+                                </div>
+                            </div>
+                            ${!state.hardModeUnlocked ? '<i data-lucide="lock" class="w-5 h-5 text-slate-400 mr-2"></i>' : ''}
+                        </button>
+                        <button onclick="startChallenge('reagents')" class="w-full p-4 border-2 border-slate-100 hover:border-emerald-500 hover:bg-emerald-50 rounded-2xl text-left transition-all group">
+                            <div class="flex items-center space-x-4">
+                                <div class="p-3 bg-emerald-100 rounded-xl text-emerald-600"><i data-lucide="flask-conical"></i></div>
+                                <div class="flex-grow">
+                                    <h3 class="font-bold">Who Reacts with What?</h3>
+                                    <p class="text-xs text-slate-500">Identify all reagents that react.</p>
+                                    <div class="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-emerald-100 text-[9px] font-bold text-emerald-700 uppercase">Best: ${state.highScores.reagents || 0}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button onclick="startChallenge('extraction')" class="w-full p-4 border-2 border-slate-100 hover:border-indigo-500 hover:bg-indigo-50 rounded-2xl text-left transition-all group">
+                            <div class="flex items-center space-x-4">
+                                <div class="p-3 bg-indigo-100 rounded-xl text-indigo-600"><i data-lucide="hammer"></i></div>
+                                <div class="flex-grow">
+                                    <h3 class="font-bold">Extract-o-patronus</h3>
+                                    <p class="text-xs text-slate-500">Determine extraction methods.</p>
+                                    <div class="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-indigo-100 text-[9px] font-bold text-indigo-700 uppercase">Best: ${state.highScores.extraction}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button onclick="startChallenge('rust')" class="w-full p-4 border-2 border-slate-100 hover:border-orange-500 hover:bg-orange-50 rounded-2xl text-left transition-all group">
+                            <div class="flex items-center space-x-4">
+                                <div class="p-3 bg-orange-100 rounded-xl text-orange-600"><i data-lucide="shield-alert"></i></div>
+                                <div class="flex-grow">
+                                    <h3 class="font-bold">Rust No More!</h3>
+                                    <p class="text-xs text-slate-500">Categorize rusting conditions.</p>
+                                    <div class="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-orange-100 text-[9px] font-bold text-orange-700 uppercase">Best: ${state.highScores.rust || 0}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button onclick="setView('START')" class="w-full py-4 text-slate-400 font-bold hover:text-slate-600 text-sm">Back to Home</button>
+                    </div>
+                `;
+            } else if (state.view === 'PLAYING') {
+                container.innerHTML = `<div id="question-area" class="flex-grow flex flex-col items-center justify-center"></div>`;
+            } else if (state.view === 'RESULT') {
+                container.innerHTML = `
+                    <div class="flex-grow flex flex-col h-full animate-in zoom-in-95">
+                        <div class="text-center mb-6">
+                            <h2 class="text-2xl font-black text-slate-800 uppercase">Results</h2>
+                            <p class="text-xs font-bold text-blue-500 uppercase tracking-widest">${state.mode.replace('_', ' ')} Mode</p>
+                        </div>
+                        <div class="flex items-center justify-around bg-blue-50 rounded-3xl p-6 mb-6 border border-blue-100">
+                            <div class="text-center">
+                                <p class="text-[10px] font-bold text-blue-400 uppercase">Score</p>
+                                <p class="text-4xl font-black text-blue-600">${state.score}</p>
+                            </div>
+                            <div class="h-10 w-[1px] bg-blue-200"></div>
+                            <div class="text-center">
+                                <p class="text-[10px] font-bold text-blue-400 uppercase">Mistakes</p>
+                                <p class="text-4xl font-black ${state.mistakes.length > 0 ? 'text-rose-500' : 'text-emerald-500'}">${state.mistakes.length}</p>
+                            </div>
+                        </div>
+                        ${state.mistakes.length > 0 ? `
+                        <div class="flex-grow flex flex-col mb-6 overflow-hidden">
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-2 ml-1">Learning Review</p>
+                            <div class="flex-grow overflow-y-auto pr-2 custom-scrollbar space-y-2">
+                                ${state.mistakes.map(m => `
+                                    <div class="p-4 bg-slate-50 rounded-2xl border-l-4 border-rose-400">
+                                        <p class="text-xs font-bold text-slate-400 mb-1 leading-tight">${m.q}</p>
+                                        <div class="flex flex-col space-y-1">
+                                            <span class="text-xs line-through text-slate-400">You: ${m.user}</span>
+                                            <span class="text-xs font-bold text-emerald-600">Correct: ${m.correct}</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                        ` : `
+                        <div class="flex-grow flex flex-col items-center justify-center text-center p-6 bg-emerald-50 rounded-3xl border border-emerald-100 mb-6">
+                             <div class="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 mb-3"><i data-lucide="check-circle-2"></i></div>
+                             <p class="font-black text-emerald-700">PERFECT RUN!</p>
+                        </div>
+                        `}
+                        <div class="flex flex-col w-full gap-3 mt-auto">
+                            <button onclick="startChallenge(state.mode)" class="w-full py-4 bg-slate-800 text-white font-bold rounded-2xl hover:bg-slate-900 active:scale-95 transition-all">REPLAY</button>
+                            <button onclick="setView('CHALLENGE_SELECT')" class="w-full py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2"><i data-lucide="layout-grid" class="w-5 h-5"></i>TASK SELECT</button>
+                        </div>
+                    </div>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function renderQuestionPart() {
+            const area = document.getElementById('question-area');
+            if (!area) return;
+            const q = state.currentQ;
+            area.innerHTML = `
+                <div class="w-full flex flex-col items-center space-y-6 animate-in slide-in-from-right-4 duration-300">
+                    ${(state.mode === 'extraction' || state.mode === 'reagents') ? `
+                    <div class="w-32 h-32 bg-white rounded-2xl border-2 border-slate-100 metal-img-container shadow-inner mb-2">
+                         <img src="https://lh3.googleusercontent.com/u/0/d/${q.metal.img}" onerror="this.src='https://via.placeholder.com/150?text=${q.metal.name}'">
+                    </div>
+                    ` : ''}
+                    ${state.mode === 'rust' ? `
+                    <div class="bg-orange-50 p-6 rounded-2xl border-2 border-orange-100 text-center max-w-xs">
+                        <span class="text-xs font-bold text-orange-400 uppercase block mb-1">Scenario</span>
+                        <p class="text-lg font-black text-slate-800">${q.prompt}</p>
+                    </div>` : ''}
+                    <div class="text-center px-4">
+                        <h3 class="text-xl font-black text-slate-800 leading-tight">
+                            ${state.mode === 'reactivity' ? 'Which metal is <span class="text-blue-600">HIGHER</span> in reactivity?' : 
+                              state.mode === 'reactivity_hard' ? 'Sort from <span class="text-purple-600">LEAST</span> to <span class="text-blue-600">MOST</span> reactive' :
+                              state.mode === 'rust' ? 'How will the iron nail respond?' :
+                              state.mode === 'reagents' ? `Select <span class="text-emerald-600">ALL</span> that react with <span class="underline">${q.metal.name}</span>` :
+                              `How is <span class="text-indigo-600 underline">${q.metal.name}</span> extracted?`}
+                        </h3>
+                    </div>
+                    <div class="${(state.mode === 'reactivity' || state.mode === 'reactivity_hard') ? 'grid grid-cols-2 gap-4 w-full' : 'flex flex-col gap-3 w-full max-w-xs'} ${state.mode === 'reactivity_hard' ? 'grid-cols-3' : 'grid-cols-2'}">
+                        ${(state.mode === 'reactivity' || state.mode === 'reactivity_hard') ? 
+                            q.options.map(m => {
+                                const sIdx = state.userSequence.indexOf(m.id);
+                                return `<button onclick="handleCardClick('${m.id}')" class="metal-card relative bg-white border-2 p-3 rounded-2xl flex flex-col items-center space-y-2 group ${sIdx !== -1 ? 'selected' : 'border-slate-100'}">
+                                    <div class="w-full aspect-square bg-slate-50 rounded-xl flex items-center justify-center overflow-hidden metal-img-container">
+                                        <img src="https://lh3.googleusercontent.com/u/0/d/${m.img}" onerror="this.src='https://via.placeholder.com/150?text=${m.name}'">
+                                    </div>
+                                    <span class="font-black text-[11px] text-slate-700">${m.name}</span>
+                                    ${sIdx !== -1 ? `<div class="absolute top-1 right-1 w-6 h-6 bg-blue-600 text-white text-xs font-black rounded-full flex items-center justify-center border-2 border-white">${sIdx + 1}</div>` : ''}
+                                </button>`;
+                            }).join('') :
+                            state.mode === 'reagents' ?
+                            `<div class="grid grid-cols-1 gap-2 w-full">
+                                ${Object.keys(REAGENT_META).map(r => `
+                                    <button onclick="toggleReagent('${r}')" class="reagent-btn w-full py-4 px-6 rounded-xl border-2 font-bold text-left flex items-center justify-between transition-all ${state.selectedReagents.includes(r) ? 'active' : 'bg-white border-slate-100 text-slate-700'}">
+                                        <div class="flex items-center space-x-3">
+                                            <i data-lucide="${REAGENT_META[r].icon}" class="w-5 h-5 ${state.selectedReagents.includes(r) ? 'text-white' : REAGENT_META[r].color}"></i>
+                                            <span>${r}</span>
+                                        </div>
+                                        ${state.selectedReagents.includes(r) ? '<i data-lucide="check-circle-2" class="w-5 h-5"></i>' : ''}
+                                    </button>`).join('')}
+                                <button onclick="checkAnswer()" class="mt-4 w-full py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-lg hover:bg-emerald-700 transition-all active:scale-95">SUBMIT</button>
+                            </div>` :
+                            state.mode === 'rust' ?
+                            [{id:'No Rust',c:'bg-emerald-500',i:'shield-check',l:'No Rust'},{id:'Rust',c:'bg-orange-500',i:'frown',l:'Rusts normally'},{id:'Rust Faster',c:'bg-rose-600',i:'flame',l:'Rusts FASTER'}].map(b => `<button onclick="handleCardClick('${b.id}')" class="rust-basket w-full py-4 px-6 rounded-2xl text-white font-black flex items-center justify-between transition-all ${b.c} hover:brightness-110 active:scale-95"><div class="flex items-center space-x-3"><i data-lucide="${b.i}" class="w-5 h-5"></i><span>${b.l}</span></div><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`).join('') :
+                            ['Electrolysis','Carbon Reduction','Native State'].map(m => `<button onclick="handleCardClick('${m}')" class="w-full py-4 bg-white border-2 border-slate-100 hover:border-indigo-500 hover:bg-indigo-50 rounded-xl font-bold text-slate-700 text-left px-6 transition-all flex justify-between items-center group">${m==='Native State'?'Exists Uncombined':m}<i data-lucide="chevron-right" class="w-4 h-4 opacity-30 group-hover:opacity-100 transition-all"></i></button>`).join('')}
+                    </div>
+                    <div class="w-full text-center">
+                        <button id="hint-btn" onclick="showHint()" class="inline-flex items-center space-x-2 text-xs font-bold text-amber-600 bg-amber-50 px-4 py-2 rounded-full border border-amber-200 transition-all"><i data-lucide="lightbulb" class="w-3 h-3"></i><span>Hint</span></button>
+                        <p id="hint-text" class="hidden mt-3 text-xs text-slate-500 italic px-6"></p>
+                    </div>
+                    ${state.combo > 1 ? `<div class="bg-blue-600 text-white px-4 py-1 rounded-full font-black text-[10px] animate-bounce shadow-lg mt-2">${state.combo}X COMBO</div>` : ''}
+                </div>`;
+            lucide.createIcons();
+        }
+
+        // --- UTILS ---
+        function updateTimerUI() {
+            const bar = document.getElementById('timer-bar'), text = document.getElementById('timer-text');
+            if (!bar || !text) return;
+            const p = (state.timer / 60) * 100;
+            bar.style.width = p + '%';
+            text.textContent = state.timer + 's';
+            if (state.timer <= 10) { bar.classList.add('bg-red-500'); bar.classList.remove('bg-blue-500','bg-amber-500'); text.classList.add('timer-danger'); }
+            else if (state.timer <= 30) { bar.classList.add('bg-amber-500'); bar.classList.remove('bg-blue-500','bg-red-500'); }
+        }
+
+        function showHint() {
+            const btn = document.getElementById('hint-btn'), text = document.getElementById('hint-text');
+            text.textContent = state.currentQ.hint;
+            text.classList.remove('hidden');
+            btn.classList.add('opacity-50', 'pointer-events-none');
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+
+        function triggerConfetti() {
+            for (let i = 0; i < 60; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.backgroundColor = ['#3b82f6', '#10b981', '#fbbf24', '#f87171'][Math.floor(Math.random() * 4)];
+                document.body.appendChild(c);
+                c.animate([{transform:'translate3d(0,0,0) rotate(0deg)',opacity:1},{transform:`translate3d(${(Math.random()-0.5)*300}px,100vh,0) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:2000+Math.random()*3000,easing:'cubic-bezier(0, .9, .57, 1)'}).onfinish=()=>c.remove();
+            }
+        }
+
+        window.onload = () => { render(); lucide.createIcons(); };
+    </script>
+</body>
+</html>
