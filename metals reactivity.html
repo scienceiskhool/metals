@@ -108,7 +108,7 @@
             { id: 'potassium', name: 'Potassium', rank: 11, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '1RI8TXf-gazKDUAnMlnYgy8an7koA8QE-', hint: 'Extremely reactive! Reacts with everything including cold water.' },
             { id: 'sodium', name: 'Sodium', rank: 10, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '12y5FFaIrBqRGobQUI1YOOI5W9nUOEkmv', hint: 'Highly reactive Group 1 metal. Reacts vigorously with cold water.' },
             { id: 'calcium', name: 'Calcium', rank: 9, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '1TR71cEKg90g-kB9xFWxLfgUXYxXQOQsE', hint: 'Reacts with cold water to form Hydrogen gas and Calcium Hydroxide.' },
-            { id: 'magnesium', name: 'Magnesium', rank: 8, method: 'Electrolysis', reactsWith: ['Steam', 'Acid'], img: '1TIDj6at2m27GGSIxTHZCiwXVyivNW3Cz', hint: 'Too slow for cold water, but reacts with Steam and Acid.' },
+            { id: 'magnesium', name: 'Magnesium', rank: 8, method: 'Electrolysis', reactsWith: ['Cold Water', 'Steam', 'Acid'], img: '1TIDj6at2m27GGSIxTHZCiwXVyivNW3Cz', hint: 'Too slow for cold water, but reacts with Steam and Acid.' },
             { id: 'aluminium', name: 'Aluminium', rank: 7, method: 'Electrolysis', reactsWith: ['Steam', 'Acid'], img: '1Xzu7dapIXBCmYKarIxWfcal6QpXCTtnN', hint: 'Protected by oxide layer, but reacts with Steam and Acid when heated.' },
             { id: 'zinc', name: 'Zinc', rank: 6, method: 'Carbon Reduction', reactsWith: ['Steam', 'Acid'], img: '1UkeP5Fv_L4Xjj69LUWoDCKA4lXuSGK-8', hint: 'Middle of the series. No cold water reaction, but reacts with Steam/Acid.' },
             { id: 'iron', name: 'Iron', rank: 5, method: 'Carbon Reduction', reactsWith: ['Steam', 'Acid'], img: '1Onajm_G_2vHE_uxvgWBEWMoXsW-o4aiX', hint: 'Needs Steam to react. Also reacts with dilute Acid.' },
@@ -185,10 +185,10 @@
         }
 
         const SFX = {
-            correct: () => { playTone(600, 'sine', 0.2); setTimeout(() => playTone(800, 'sine', 0.3), 100); },
-            wrong: () => playTone(150, 'sawtooth', 0.4, 0.2),
-            win: () => { [400, 500, 600, 800].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.4), i * 150)); },
-            click: () => playTone(300, 'sine', 0.05, 0.05)
+            correct: () => { playTone(600, 'sine', 0.4); setTimeout(() => playTone(800, 'sine', 0.3, 0.5), 100); },
+            wrong: () => playTone(150, 'sawtooth', 0.4, 0.5),
+            win: () => { [400, 500, 600, 800].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.4, 0.4), i * 150)); },
+            click: () => playTone(300, 'sine', 0.05, 0.2)
         };
 
         function updateMusicTrack(targetTrack) {
@@ -273,7 +273,7 @@
                 const m1 = METALS[Math.floor(Math.random() * METALS.length)];
                 let m2 = METALS[Math.floor(Math.random() * METALS.length)];
                 while (m1.id === m2.id) m2 = METALS[Math.floor(Math.random() * METALS.length)];
-                state.currentQ = { type: 'compare', options: [m1, m2], answer: m1.rank > m2.rank ? m1.id : m2.id, hint: `${m1.name} vs ${m2.name}: Higher is more reactive.` };
+                state.currentQ = { type: 'compare', options: [m1, m2], answer: m1.rank > m2.rank ? m1.id : m2.id, hint: `Please Stop Calling Me A Cute Zebra...?` };
             } else if (state.mode === 'reactivity_hard') {
                 const shuffled = [...METALS].sort(() => 0.5 - Math.random());
                 const picked = shuffled.slice(0, 3);
